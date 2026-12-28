@@ -43,7 +43,9 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. To play every part yourself, choose **Connect**, then **Make a test account**.
+The install is large and can take a few minutes. Then open the address it prints, usually http://localhost:3000.
+
+To play every part yourself, choose **Connect**, then **Make a test account**.
 Make one for the organiser, one for the referee and two for captains, and switch between them. They're
 throwaway accounts with free test XLM, kept in your browser.
 
