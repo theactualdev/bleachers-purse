@@ -5,3 +5,8 @@ node_modules/
 test_snapshots/
 .env.local
 *.log
+
+*.tsbuildinfo
+next-env.d.ts
+.claude/
+.vercel/
