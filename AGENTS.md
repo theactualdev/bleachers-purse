@@ -13,6 +13,18 @@ npm run demo
 
 It exits with code 0 only if both scenarios pass on testnet.
 
+Start the web app at http://localhost:3000:
+
+```sh
+cd web && npm install && npm run dev
+```
+
+Check the web app:
+
+```sh
+cd web && npm test && npm run typecheck
+```
+
 Test the contract (Rust 1.91 or newer):
 
 ```sh
@@ -25,6 +37,10 @@ cargo test
 - `contracts/purse/src/types.rs`: limits, stored types and named errors
 - `contracts/purse/src/test.rs`: tests, grouped by rule
 - `demo/`: the demo command
+- `web/app/`: the four pages. `web/components/` has what's on them
+- `web/lib/tournament.ts`: who can do what and when, for choosing which buttons to show
+- `web/lib/purse.ts`: every call to the contract. `web/lib/stellar.ts` sends them
+- `web/lib/signers/`: passkeys, wallets and test accounts, behind the `Signer` interface
 - `.env`: public testnet settings, including the contract ID. No secrets
 - `docs/superpowers/specs/`: the design and its rules
 
@@ -36,4 +52,6 @@ cargo test
 - Error numbers stay above 100, clear of the XLM token contract's own.
 - Save the new state before moving money.
 - Any account can refuse a payment, on purpose or not. Never let one refusal hold up someone else's money.
+- After deploying a contract with different functions or errors, run `npm run spec` in `web/`.
+- Browsers only show a passkey prompt or a wallet's window straight after a tap. Wait for `nextTap` first.
 - If a rule changes, update "Not yet enforced" in the README.

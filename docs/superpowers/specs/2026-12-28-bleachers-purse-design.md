@@ -28,7 +28,8 @@ prize and a loser can't pay themselves.
 - Prize money for tournaments, linked to Bleachers. The referee checks captains in.
 - Nine contract functions. A contract that provably works beats a bigger one that half works.
 - XLM only. USDC is next.
-- Wallets by default. Fingerprint signing is a Tuesday stretch with a hard stop.
+- Wallets by default. Fingerprint signing is a Tuesday stretch with a hard stop. (Done on Monday night, for
+  captains.)
 - Four pages. Bleachers is a link only. The demo has two scenarios.
 - Kill switch at 03:00 (section 8).
 

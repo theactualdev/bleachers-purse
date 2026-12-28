@@ -10,11 +10,15 @@ the contract pays the winners.
 It's for organisers of small tournaments, and the teams deciding whether to enter one. It was built for people
 who run competitions on [Bleachers](https://bleacherss.vercel.app), a tournament app by the same author.
 
+**Try it: [bleachers-purse.vercel.app](https://bleachers-purse.vercel.app)**
+
 Built for Stellar Hacks: Full Orbit. **Testnet only. Not audited. Don't use it with real money.**
 
 ## How to run
 
 You need [Node](https://nodejs.org) 22.12 or newer. No keys, wallet or setup.
+
+### The demo
 
 ```sh
 npm install
@@ -31,13 +35,37 @@ connection, and exits with code 0 only if both pass.
    a false result and then sign as a finalist. The contract refuses all three. These are sent to the network
    on purpose, so the refusals are on the public ledger and not just this program's word.
 
-To run the contract's 35 tests you need [Rust](https://rustup.rs) 1.91 or newer:
+### The web app
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000. To play every part yourself, choose **Connect**, then **Make a test account**.
+Make one for the organiser, one for the referee and two for captains, and switch between them. They're
+throwaway accounts with free test XLM, kept in your browser.
+
+| Page | What it's for |
+|---|---|
+| `/new` | The organiser locks a prize |
+| `/t/10` | Anyone sees where the prize stands. The organiser starts or cancels here |
+| `/t/10/register` | A captain fills in their team and shows a QR code. The referee scans it and checks them in on the same page |
+| `/t/10/result` | The referee posts the result, and captains sign it or object |
+
+### The tests
+
+```sh
+cd web && npm test
+```
+
+To run the contract's 35 tests you need [Rust](https://rustup.rs) 1.91 or newer. The first build is large and can
+take a while:
 
 ```sh
 cargo test
 ```
-
-The first build is large and can take a while.
 
 ## On testnet
 
@@ -51,6 +79,8 @@ The first build is large and can take a while.
 | Paid by a stranger after nobody objected | [d0753619](https://stellar.expert/explorer/testnet/tx/d07536195620d080e034ad8946a3c73591d075fdc4fbc85e776c14dec89bce47): 90 and 10 XLM |
 | Winner paid although the runner-up's account refused its share | [6ed8f2c1](https://stellar.expert/explorer/testnet/tx/6ed8f2c1098e746eada0fbd1d2172eb560d84f8f51a5d1505cd239c6a97fc756): 70 XLM |
 | Runner-up paid once their account could take it | [ef2b6e05](https://stellar.expert/explorer/testnet/tx/ef2b6e05f974263c304515413e9fa9b1852bfbd39a396a15e5293d7fe6e5d448): 30 XLM |
+| Captain signed with a passkey on a real phone, and was paid at once | [557a2536](https://stellar.expert/explorer/testnet/tx/557a253662faa42b321c93d54ce0b4b74774bc1e08136c0b7521f4bec1cf3ab5): 28 XLM |
+| A passkey captain sent their prize on to a wallet address, on Chrome's virtual device | [b5fa5103](https://stellar.expert/explorer/testnet/tx/b5fa51037280be3f57333e82fe2450ee3abac1658c0772f7ae39709cbbcb353d): 28 XLM |
 
 For the refused ones, open the arrow beside the call to see the contract's error number. Every number and its
 meaning is in [types.rs](contracts/purse/src/types.rs).
@@ -77,6 +107,29 @@ purpose. Each winner is paid separately, so the other one still gets their money
 locked for that captain until their account can take it. An earlier version got this wrong. It was reproduced on
 testnet and fixed before this one was deployed.
 
+### Signing
+
+| With | Who it's for | Tested with |
+|---|---|---|
+| Fingerprint, face or screen lock (a passkey) | Captains, who shouldn't need a wallet to win a prize | A real phone, for setting up the account and signing the result that paid it. Chrome's virtual passkey device, for every step from registering to spending the prize |
+| Varial (formerly Freighter), xBull or Albedo, through Stellar Wallets Kit | Anyone with a wallet | Varial's part with a stand-in for the extension. xBull and Albedo only as far as opening their windows |
+| A test account | Trying it out | Every step, on testnet |
+
+**No real wallet has signed anything here yet, and the check-in code hasn't been scanned from one real phone to
+another.** Those are the parts to try first.
+
+A captain's passkey opens a small account contract of their own: OpenZeppelin's `stellar-accounts` 0.8.0, made
+with [Smart Account Kit](https://github.com/stellar/smart-account-kit). The purse contract needed no changes for
+it. The referee checks the captain in, the captain signs, and the prize arrives in that account, from where they
+can send it to any wallet. The address follows from the passkey, so they can get back to it on another
+device that shares their passkeys.
+
+- Passkey accounts can't pay network fees. Here a throwaway testnet account in the browser pays them. It has
+  no power over the passkey account or the prize. On the main network this needs a paid fee service.
+- Smart Account Kit hasn't been audited.
+- A passkey belongs to one web address. If the app moved to another domain, its passkeys wouldn't work there.
+- A captain who deletes their passkey loses the account, and any prize in it.
+
 ## What it doesn't protect against
 
 **The software proves which key signed, not who a person is.** The referee makes that link by checking captains
@@ -95,6 +148,7 @@ organiser, can still send the money to the wrong place.
 | Dismissing an objection without posting again | The referee posts the same result again, and that is the ruling |
 | More than two paid places | One or two only |
 | Other currencies | XLM only. USDC next |
+| Passkeys for organisers | The app offers them for captains. An organiser needs an account that already holds the prize |
 | Results checked against Bleachers | A tournament can link to its Bleachers page, but the contract doesn't read it |
 | ID checks | None, on purpose |
 
@@ -108,7 +162,12 @@ the organiser signs that exact list before losing the power to cancel.
 
 ## Versions
 
-Stellar CLI 30.1.0, `soroban-sdk` 30.1.0 and `@stellar/stellar-sdk` 17.5.0, on testnet running protocol 30.
+Stellar CLI 30.1.0, `soroban-sdk` 30.1.0 and `@stellar/stellar-sdk` 17.5.0, on testnet running protocol 30. The web app uses
+Next.js 16.5.3, Stellar Wallets Kit 2.8.0 and Smart Account Kit 0.11.1.
+
+In `web/`, `npm audit` lists 33 advisories, 13 of them high. They all come through Stellar Wallets Kit, which
+includes code for many wallets this app doesn't offer. Its WalletConnect, MetaMask, Ledger, Trezor and Solana
+code isn't in what the browser downloads.
 
 ## Licence
 
