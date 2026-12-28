@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["contracts/*"]
+
+[workspace.dependencies]
+soroban-sdk = "30.1.0"
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+# The Stellar libraries are large. Leaving out debugging data keeps memory use down.
+[profile.dev]
+debug = 0
+
+[profile.dev.build-override]
+debug = 0
