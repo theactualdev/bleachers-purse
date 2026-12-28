@@ -1,0 +1,18 @@
+{
+  "name": "bleachers-purse",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "demo": "node --env-file=.env demo/run.mjs",
+    "deploy": "node --env-file=.env demo/deploy.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "overrides": {
+    "axios": "1.22.0"
+  }
+}
