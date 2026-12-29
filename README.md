@@ -118,10 +118,10 @@ testnet and fixed before this one was deployed.
 |---|---|---|
 | Fingerprint, face or screen lock (a passkey) | Captains, who shouldn't need a wallet to win a prize | A real phone, iPad and PC, for registering a team and signing the result that paid it. Chrome's virtual passkey device, for every step from registering to spending the prize |
 | Varial (formerly Freighter), xBull or Albedo, through Stellar Wallets Kit | Anyone with a wallet | Varial's part with a stand-in for the extension. xBull and Albedo only as far as opening their windows |
-| A test account | Trying it out | Every step, on testnet |
+| A test account | Trying it out | Every step on testnet, except the end of a refund. That takes at least 24 hours, so only the contract's own tests have been through it |
 
-The referee's phone has scanned real check-in codes from an iPad and a PC, with its own camera app. The scan button
-on the page came after that, and has only been tested with a simulated camera.
+The referee's phone scanned the check-in codes from the iPad and the PC with its own camera app. The scan button on
+the page came after that, and has scanned a code on a real phone too.
 
 **No real wallet has signed anything here yet.** That's the part to try first.
 

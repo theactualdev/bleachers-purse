@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ledgerNow } from "@/lib/ledger-time";
 
-/** The time in seconds, ticking. Starts from the server's clock so the first render matches. */
+/** The contract's time in seconds, ticking. Starts from the server's clock so the first render matches. */
 export function useNow(serverNow: number): number {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const tick = () => setNow(Math.floor(Date.now() / 1000));
+    const tick = () => setNow(ledgerNow());
     tick();
     const timer = setInterval(tick, 1_000);
     return () => clearInterval(timer);

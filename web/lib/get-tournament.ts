@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ledgerNow } from "./ledger-time";
 import { readTournament } from "./purse";
 
 /** The tournament in a page's address, read once per request, or the "not found" page. */
@@ -9,4 +10,4 @@ export const getTournament = cache(async (id: string) => {
 });
 
 /** For the first render. After that, the page uses the reader's own clock. */
-export const serverNow = () => Math.floor(Date.now() / 1000);
+export const serverNow = ledgerNow;

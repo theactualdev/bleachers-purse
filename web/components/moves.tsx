@@ -92,10 +92,11 @@ export function Moves({ page }: { page: TournamentPage }) {
   const first = tournament.first ?? 0;
   const second = tournament.second ?? 0;
   const refundWait = describeDuration(Math.max(DAY, tournament.objectionSecs));
+  // A winner's account can refuse its share, so none of these may promise that everyone was paid.
   const settling = {
-    Posted: ["Complete the payment", "The money can only go to the two winners.", "The winners are paid."],
+    Posted: ["Complete the payment", "The money can only go to the two winners.", "The result is settled."],
     RefundPending: ["Complete the refund", "The money can only go back to the organiser.", "The prize went back."],
-    PaymentDue: ["Try the payment again", "The money can only go to the winner who is owed it.", "Payment complete."],
+    PaymentDue: ["Try the payment again", "The money can only go to the winner who is owed it.", "That payment went through."],
   }[state as string];
 
   const content: Partial<Record<Move, ReactNode>> = {
@@ -177,7 +178,7 @@ export function Moves({ page }: { page: TournamentPage }) {
         onPost={(first, second) =>
           sendAs("rule")(
             { method: "post_result", args: { id, by: address, first, second, is_ruling: true } },
-            "Ruling posted, and the winners are paid.",
+            "Your final ruling is posted.",
             "Yes, pay them now",
           )
         }
