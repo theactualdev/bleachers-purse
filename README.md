@@ -45,12 +45,13 @@ npm run dev
 
 The install is large and can take a few minutes. Then open the address it prints, usually http://localhost:3000.
 
-To play every part yourself, choose **Connect**, then **Make a test account**.
-Make one for the organiser, one for the referee and two for captains, and switch between them. They're
-throwaway accounts with free test XLM, kept in your browser.
+To play every part yourself, choose **Try it with test money**, then **Use a test organiser**, and **Use a
+test referee** further down the form. After locking the prize, use the button at the top of the page to make two
+captains and to switch between everyone. They're throwaway accounts with free test XLM, kept in your browser.
 
 | Page | What it's for |
 |---|---|
+| `/` | What this is, with a live example read from the ledger |
 | `/new` | The organiser locks a prize |
 | `/t/10` | Anyone sees where the prize stands. The organiser starts or cancels here |
 | `/t/10/register` | A captain fills in their team and shows a QR code. The referee scans it and checks them in on the same page |
@@ -76,6 +77,7 @@ cargo test
 | Contract | [CBFQ6ARGP67ABQ7RHLUQVR3YAOO2WST4XT75RGMZQG7ZZIHBLLQ7TJEL](https://stellar.expert/explorer/testnet/contract/CBFQ6ARGP67ABQ7RHLUQVR3YAOO2WST4XT75RGMZQG7ZZIHBLLQ7TJEL) |
 | Winners paid | [2b282219](https://stellar.expert/explorer/testnet/tx/2b28221965730d5d15f16ba1753d6578c3ac7cbc9e879bb5ca16479af2ede39d): 70 and 30 XLM |
 | Organiser refused after the start | [7043c32d](https://stellar.expert/explorer/testnet/tx/7043c32d4d2dc8716af528f13e893838d77cb6d640f3ca20a0fdd10a276d0b3b): error 110, `AlreadyStarted` |
+| Winners of [Yaba Street Cup](https://bleachers-purse.vercel.app/t/11), the app's paid example | [587aa87b](https://stellar.expert/explorer/testnet/tx/587aa87b876b7644c16c3b90ebd4b44ef2cada1afe594d3efbd7ed5268f91355): 96 and 24 XLM |
 | Loser refused posting a result | [b001ea36](https://stellar.expert/explorer/testnet/tx/b001ea3615be68c0a811adfcf1f7b630ffc7bc55b3325cbd35b2782125d901ad): error 120, `NotReferee` |
 | Loser refused signing as a finalist | [5455cd60](https://stellar.expert/explorer/testnet/tx/5455cd60a4fd0c646444d376b6c26368eb5a58b1d5c4cb893341a71c27bca18a): error 123, `NotFinalist` |
 | Paid by a stranger after nobody objected | [d0753619](https://stellar.expert/explorer/testnet/tx/d07536195620d080e034ad8946a3c73591d075fdc4fbc85e776c14dec89bce47): 90 and 10 XLM |

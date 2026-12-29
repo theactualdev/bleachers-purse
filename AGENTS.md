@@ -37,7 +37,8 @@ cargo test
 - `contracts/purse/src/types.rs`: limits, stored types and named errors
 - `contracts/purse/src/test.rs`: tests, grouped by rule
 - `demo/`: the demo command
-- `web/app/`: the four pages. `web/components/` has what's on them
+- `web/app/`: the home page and four others. `web/components/` has what's on them
+- `web/components/pitch.tsx`: the drawing. Whatever is filled in is where the money is
 - `web/lib/tournament.ts`: who can do what and when, for choosing which buttons to show
 - `web/lib/purse.ts`: every call to the contract. `web/lib/stellar.ts` sends them
 - `web/lib/signers/`: passkeys, wallets and test accounts, behind the `Signer` interface
@@ -54,4 +55,7 @@ cargo test
 - Any account can refuse a payment, on purpose or not. Never let one refusal hold up someone else's money.
 - After deploying a contract with different functions or errors, run `npm run spec` in `web/`.
 - Browsers only show a passkey prompt or a wallet's window straight after a tap. Wait for `nextTap` first.
+- Anything that can't be undone shows what's at stake first, and passes `confirm` to `send` so that test
+  accounts are asked too.
+- The drawing never stands alone: `moneyNow` says the same in words beside it.
 - If a rule changes, update "Not yet enforced" in the README.
