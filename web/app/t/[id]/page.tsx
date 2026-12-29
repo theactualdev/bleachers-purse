@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { Facts } from "@/components/facts";
 import { LiveTournament } from "@/components/live-tournament";
-import { Moves } from "@/components/moves";
-import { Pitch } from "@/components/pitch";
-import { Status } from "@/components/status";
+import { Standing } from "@/components/standing";
 import { Teams } from "@/components/teams";
 import { TournamentNav } from "@/components/tournament-nav";
 import { getTournament, serverNow } from "@/lib/get-tournament";
@@ -23,19 +21,14 @@ export default async function PrizePage({ params }: Props) {
   const tournament = await getTournament((await params).id);
   return (
     <LiveTournament initial={tournament} serverNow={serverNow()}>
-      <div className="grid gap-12">
+      <div className="grid gap-4 sm:gap-8">
         <div className="grid gap-2">
+          <p className="text-muted">Prize money for amateur football, locked before anyone plays.</p>
           <h1>{tournament.name}</h1>
           <TournamentNav id={tournament.id} />
         </div>
-        <div className="grid items-start gap-10 lg:grid-cols-[1fr_2fr]">
-          <div className="grid gap-8">
-            <Status />
-            <Moves page="prize" />
-          </div>
-          <Pitch />
-        </div>
-        <div className="grid gap-12 lg:grid-cols-[2fr_1fr]">
+        <Standing page="prize" />
+        <div className="mt-10 grid gap-12 lg:grid-cols-[2fr_1fr]">
           <Teams />
           <Facts />
         </div>

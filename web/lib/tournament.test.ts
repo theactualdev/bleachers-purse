@@ -4,10 +4,13 @@ import {
   explain,
   formatXlm,
   isValidName,
+  journey,
+  moneyNow,
   movesFor,
   parseXlm,
   roleOf,
   shares,
+  whereMoneyIs,
   type State,
   type Tournament,
 } from "./tournament.ts";
@@ -135,5 +138,55 @@ test("nothing can be done once it's finished", () => {
 
 test("teams are told not to play until it has started", () => {
   assert.match(explain(tournament(), NOW).meaning, /don’t play yet/);
-  assert.match(explain(tournament({ state: "Started" }), NOW).meaning, /can’t take it back/);
+  assert.match(explain(tournament({ state: "Started" }), NOW).meaning, /can’t cancel and take it back/);
+});
+
+test("nobody is told that a posted result pays by itself when the time runs out", () => {
+  const { meaning } = explain(tournament(posted), NOW);
+  assert.match(meaning, /as soon as both captains sign/);
+  assert.match(meaning, /anyone can complete the payment/);
+});
+
+test("the money is in one place or another, and always adds up", () => {
+  const xlm = (whole: number) => BigInt(whole) * 10_000_000n;
+  assert.deepEqual(whereMoneyIs(tournament()), { held: xlm(100), paid: 0n, returned: 0n });
+  assert.deepEqual(whereMoneyIs(tournament({ ...posted, state: "Frozen" })), { held: xlm(100), paid: 0n, returned: 0n });
+  const due = tournament({ ...posted, state: "PaymentDue", firstPaid: true });
+  assert.deepEqual(whereMoneyIs(due), { held: xlm(30), paid: xlm(70), returned: 0n });
+  const paid = tournament({ ...posted, state: "Paid", firstPaid: true, secondPaid: true });
+  assert.deepEqual(whereMoneyIs(paid), { held: 0n, paid: xlm(100), returned: 0n });
+  for (const state of ["Refunded", "Cancelled"] as const) {
+    assert.deepEqual(whereMoneyIs(tournament({ state })), { held: 0n, paid: 0n, returned: xlm(100) });
+  }
+});
+
+test("where the money is can be read without the drawing", () => {
+  assert.equal(moneyNow(tournament()), "The contract holds all 100 test XLM. None is paid out yet.");
+  const due = tournament({ ...posted, state: "PaymentDue", firstPaid: true });
+  assert.equal(moneyNow(due), "The contract still holds 30 test XLM. 70 is paid out.");
+  assert.equal(moneyNow(tournament({ ...posted, state: "Paid" })), "All 100 test XLM is paid out.");
+  assert.equal(moneyNow(tournament({ state: "Cancelled" })), "All 100 test XLM went back to the organiser.");
+});
+
+test("once it's paid, the winners are named with what they got", () => {
+  const paid = tournament({ ...posted, state: "Paid" });
+  assert.equal(explain(paid, NOW).meaning, "A got 70 test XLM and B got 30.");
+  assert.equal(explain({ ...paid, firstBps: 10_000 }, NOW).meaning, "A got all 100 test XLM.");
+});
+
+test("the journey stops where the prize did", () => {
+  const steps = ["Locked", "Started", "Result", "Paid"];
+  assert.deepEqual(journey(tournament()), { steps, at: 0, stopped: false });
+  assert.deepEqual(journey(tournament({ state: "Started" })), { steps, at: 1, stopped: false });
+  assert.deepEqual(journey(tournament(posted)), { steps, at: 2, stopped: false });
+  assert.deepEqual(journey(tournament({ ...posted, state: "Frozen" })), { steps, at: 2, stopped: true });
+  assert.deepEqual(journey(tournament({ ...posted, state: "PaymentDue" })), { steps, at: 2, stopped: false });
+  assert.deepEqual(journey(tournament({ ...posted, state: "Paid" })), { steps, at: 3, stopped: false });
+  assert.deepEqual(journey(tournament({ state: "RefundPending" })), { steps, at: 1, stopped: true });
+  assert.deepEqual(journey(tournament({ state: "Refunded" })), {
+    steps: ["Locked", "Started", "Returned"],
+    at: 2,
+    stopped: false,
+  });
+  assert.deepEqual(journey(tournament({ state: "Cancelled" })), { steps: ["Locked", "Returned"], at: 1, stopped: false });
 });

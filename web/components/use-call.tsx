@@ -8,13 +8,15 @@ import { useSigner } from "./signer-provider";
 
 type CallState =
   | { step: "idle" }
+  | { step: "preparing" }
+  | { step: "needs tap"; label: string; onTap: () => void }
+  | { step: "signing" }
   | { step: "sending" }
-  | { step: "needs tap"; onTap: () => void }
   | { step: "failed"; reason: string }
   | { step: "done"; summary: string; hash: string };
 
 /**
- * Sends calls as whoever is connected, and brings the page up to date afterwards. `outcome` shows how
+ * Sends calls as whoever is signed in, and brings the page up to date afterwards. `outcome` shows how
  * it's going and has to be on the page, because some accounts need a second tap there.
  */
 export function useCall() {
@@ -24,27 +26,54 @@ export function useCall() {
   const [{ by, ...latest }, setState] = useState<CallState & { by?: string }>({ step: "idle" });
   // After switching accounts, what the last person did is no longer "you".
   const state: CallState = by === signer?.address ? (latest as CallState) : { step: "idle" };
-  const busy = state.step === "sending" || state.step === "needs tap";
+  const asking =
+    signer?.kind === "passkey" ? "Waiting for your fingerprint or face…" : `Waiting for ${signer?.name}…`;
+  /** What a button says while its call is under way, or undefined when nothing is. */
+  const busy = {
+    idle: undefined,
+    preparing: "Getting it ready…",
+    "needs tap": "Waiting for you…",
+    signing: asking,
+    sending: "Sending…",
+    failed: undefined,
+    done: undefined,
+  }[state.step];
 
-  /** `summary` says what happened, for the message shown once it's on the ledger. */
-  async function send(call: Call, summary: string): Promise<Receipt | undefined> {
+  /**
+   * `summary` says what happened, for the message shown once it's on the ledger. Wallets and passkeys
+   * always ask before they sign. Test accounts can't, so for anything that can't be undone, `confirm`
+   * is the button that asks instead.
+   */
+  async function send(call: Call, summary: string, confirm?: string): Promise<Receipt | undefined> {
     if (!signer || busy) return undefined;
     const current = ++attempt.current;
     const show = (next: CallState) => {
       if (attempt.current === current) setState({ ...next, by: signer.address });
     };
-    const nextTap = () =>
+    const tapOn = (label: string) =>
       new Promise<void>((resolve) => {
         const onTap = () => {
-          show({ step: "sending" });
+          show({ step: "preparing" });
           resolve();
         };
-        show({ step: "needs tap", onTap });
+        show({ step: "needs tap", label, onTap });
       });
 
-    show({ step: "sending" });
     try {
-      const receipt = await signer.send(call, nextTap);
+      if (signer.kind === "test") {
+        if (confirm) await tapOn(confirm);
+        show({ step: "sending" });
+      } else {
+        show({ step: "preparing" });
+      }
+      const receipt = await signer.send(call, {
+        nextTap: () =>
+          tapOn(
+            signer.kind === "passkey" ? "Confirm with fingerprint or face" : `Open ${signer.name} to sign`,
+          ),
+        signing: () => show({ step: "signing" }),
+        sending: () => show({ step: "sending" }),
+      });
       // Read it again first, so that the page never says "done" beside the old state.
       await reload();
       show({ step: "done", summary, hash: receipt.hash });
@@ -55,33 +84,38 @@ export function useCall() {
     }
   }
 
-  function startAgain() {
+  /** Only offered while nothing has been signed, so there's nothing to take back. */
+  function stop() {
     attempt.current++;
     setState({ step: "idle" });
   }
 
   const outcome = (
     <div role="status" className="grid justify-items-start gap-3">
-      {state.step === "sending" && (
+      {(state.step === "preparing" || state.step === "sending") && (
+        <p>Waiting for the ledger. This takes a few seconds.</p>
+      )}
+      {state.step === "signing" && (
         <>
           <p>
             {signer?.kind === "wallet"
-              ? `Waiting for ${signer.name}, then for the ledger. If its window didn’t open or you closed it, start again.`
-              : "Waiting for the ledger. This takes a few seconds."}
+              ? `Waiting for ${signer.name}. Nothing has been sent yet. If its window didn’t open or you closed it, start again.`
+              : "Confirm on your device. Nothing has been sent yet."}
           </p>
           {signer?.kind === "wallet" && (
-            <button type="button" className="button" onClick={startAgain}>
+            <button type="button" className="button" onClick={stop}>
               Start again
             </button>
           )}
         </>
       )}
       {state.step === "needs tap" && (
-        <SecondTap onClick={state.onTap}>
-          {signer?.kind === "passkey"
-            ? "Confirm with fingerprint or face"
-            : `Open ${signer?.name} to sign`}
-        </SecondTap>
+        <div className="flex flex-wrap gap-3">
+          <SecondTap onClick={state.onTap}>{state.label}</SecondTap>
+          <button type="button" className="button" onClick={stop}>
+            Not now
+          </button>
+        </div>
       )}
       {state.step === "failed" && <p className="field-error">{state.reason}</p>}
       {state.step === "done" && (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { shortAddress } from "@/lib/format";
 import { readRegistration, registrationLink } from "@/lib/registration";
 import { captainIndex, isValidName, LIMITS, roleOf, type Team } from "@/lib/tournament";
@@ -101,7 +101,7 @@ export function Registration() {
           <button
             type="button"
             className="button button-main"
-            disabled={busy}
+            disabled={!!busy}
             onClick={() =>
               send(
                 {
@@ -115,7 +115,7 @@ export function Registration() {
               )
             }
           >
-            {busy ? "Checking in…" : `Check in ${team.name}`}
+            {busy ?? `Check in ${team.name}`}
           </button>
           <button type="button" className="button" onClick={clear}>
             It isn’t them
@@ -129,6 +129,7 @@ export function Registration() {
   if (team) {
     return (
       <div className="grid gap-8 md:grid-cols-[20rem_1fr]">
+        <KeepScreenOn />
         <QrCode
           text={registrationLink(window.location.href, team)}
           label={`Check-in code for ${team.name}`}
@@ -139,9 +140,14 @@ export function Registration() {
           <p>
             The referee scans it and checks you in, face to face. This page says so when it’s done.
           </p>
-          <p>Are you the referee? Connect the account the organiser named, and check them in here.</p>
+          <p>Turn your screen’s brightness up, so the code is easy to scan.</p>
+          <p>
+            {signer?.kind === "test"
+              ? "Playing every part yourself? Use the button at the top to switch to your test referee, and check them in here."
+              : "Are you the referee? Sign in with the account the organiser named, and check them in here."}
+          </p>
           <div className="flex flex-wrap gap-3">
-            {!signer && <AccountButton label="Connect as referee" />}
+            {!signer && <AccountButton label="Sign in as referee" />}
             <button type="button" className="button" onClick={change}>
               Change the details
             </button>
@@ -154,7 +160,7 @@ export function Registration() {
   if (!signer) {
     return (
       <div className="grid justify-items-start gap-4">
-        <h2>Connect to begin</h2>
+        <h2>Sign in to begin</h2>
         <p>
           Captains, use the account that should receive the prize if you win. Referees, use the account
           the organiser named.
@@ -186,6 +192,29 @@ export function Registration() {
     );
   }
   return <CaptainForm address={signer.address} typed={typed} />;
+}
+
+/** A referee can take a while to reach someone, and a phone that locks takes the code with it. */
+function KeepScreenOn() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined;
+    let isShowing = true;
+    // Phones drop the lock whenever the page is hidden, and some don't offer one at all.
+    async function keepOn() {
+      if (document.visibilityState !== "visible" || !("wakeLock" in navigator)) return;
+      const granted = await navigator.wakeLock.request("screen").catch(() => undefined);
+      if (isShowing) lock = granted;
+      else void granted?.release();
+    }
+    void keepOn();
+    document.addEventListener("visibilitychange", keepOn);
+    return () => {
+      isShowing = false;
+      document.removeEventListener("visibilitychange", keepOn);
+      void lock?.release();
+    };
+  }, []);
+  return null;
 }
 
 function CaptainForm({ address, typed }: { address: string; typed?: Team }) {
@@ -229,7 +258,7 @@ function CaptainForm({ address, typed }: { address: string; typed?: Team }) {
         help="A nickname is fine. Both names go on a public ledger and can never be removed."
       />
       <p>
-        If you win, the prize goes to the account you’re connected with, {shortAddress(address)}.
+        If you win, the prize goes to the account you’re signed in with, {shortAddress(address)}.
       </p>
       <button type="submit" className="button button-main justify-self-start">
         Show my check-in code

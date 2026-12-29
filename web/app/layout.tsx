@@ -23,19 +23,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <a href="#main" className="button sr-only focus:not-sr-only focus:absolute focus:m-2">
             Skip to the page
           </a>
-          <header className="page flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
-            <Link href="/" className="tap font-display text-2xl font-black no-underline">
+          <header className="page flex items-center justify-between gap-4 py-3">
+            <Link href="/" className="tap font-display text-2xl font-black whitespace-nowrap no-underline">
               Bleachers Purse
             </Link>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Link href="/new" className="tap">
+            <div className="flex items-center gap-6">
+              <Link href="/new" className="tap max-sm:hidden">
                 Lock a prize
               </Link>
               <AccountButton />
             </div>
           </header>
 
-          <main id="main" className="page grow pt-6 pb-24">
+          <main id="main" className="page grow pt-2 pb-24 sm:pt-6">
             {children}
           </main>
 
@@ -55,6 +55,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 </p>
               </div>
               <ul className="grid content-start gap-1">
+                <li>
+                  <Link className="tap" href="/new">
+                    Lock a prize
+                  </Link>
+                </li>
                 <li>
                   <Link className="tap" href={`/t/${EXAMPLES.locked}`}>
                     A prize that’s locked

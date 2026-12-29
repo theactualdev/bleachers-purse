@@ -41,7 +41,7 @@ export function testSigner({ name, address, secret }: TestAccount): Signer {
   const { signTransaction } = contract.basicNodeSigner(Keypair.fromSecret(secret), NETWORK_PASSPHRASE);
   return {
     kind: "test",
-    name: `${name} (test)`,
+    name,
     address,
     send: (call) => makeCall(sendFrom({ address, signTransaction }), call),
   };

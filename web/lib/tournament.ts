@@ -88,6 +88,34 @@ export function formatXlm(stroops: bigint): string {
   return part ? `${whole}.${part}` : whole;
 }
 
+/** Where the prize is right now. The three always add up to the whole amount. */
+export function whereMoneyIs(tournament: Tournament): { held: bigint; paid: bigint; returned: bigint } {
+  const { amount, state, firstPaid, secondPaid } = tournament;
+  if (state === "Refunded" || state === "Cancelled") return { held: 0n, paid: 0n, returned: amount };
+  if (state === "Paid") return { held: 0n, paid: amount, returned: 0n };
+  const { first, second } = shares(amount, tournament.firstBps);
+  const paid = (firstPaid ? first : 0n) + (secondPaid ? second : 0n);
+  return { held: amount - paid, paid, returned: 0n };
+}
+
+/** The same in words, for anyone who can't see the drawing. */
+export function moneyNow(tournament: Tournament): string {
+  const { held, paid, returned } = whereMoneyIs(tournament);
+  if (returned > 0n) return `All ${formatXlm(returned)} test XLM went back to the organiser.`;
+  if (held === 0n) return `All ${formatXlm(paid)} test XLM is paid out.`;
+  if (paid === 0n) return `The contract holds all ${formatXlm(held)} test XLM. None is paid out yet.`;
+  return `The contract still holds ${formatXlm(held)} test XLM. ${formatXlm(paid)} is paid out.`;
+}
+
+/** The steps a prize goes through, how far this one has got, and whether something is stopping it. */
+export function journey({ state }: Tournament): { steps: string[]; at: number; stopped: boolean } {
+  if (state === "Cancelled") return { steps: ["Locked", "Returned"], at: 1, stopped: false };
+  if (state === "Refunded") return { steps: ["Locked", "Started", "Returned"], at: 2, stopped: false };
+  const at = { Open: 0, Started: 1, RefundPending: 1, Posted: 2, Frozen: 2, PaymentDue: 2, Paid: 3 }[state];
+  const stopped = state === "Frozen" || state === "RefundPending";
+  return { steps: ["Locked", "Started", "Result", "Paid"], at, stopped };
+}
+
 export const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 export function isValidName(name: string): boolean {
@@ -150,13 +178,13 @@ export function explain(tournament: Tournament, now: number): { title: string; m
           }
         : {
             title: "Not started",
-            meaning: "The organiser can still call this off, so don’t play yet.",
+            meaning: "The prize is locked, but the organiser can still call this off, so don’t play yet.",
           };
     case "Started":
       if (now < tournament.resultDue) {
         return {
           title: "Started",
-          meaning: "The prize is locked for the winners. The organiser can’t take it back.",
+          meaning: "The prize is locked for the winners. The organiser can’t cancel and take it back.",
         };
       }
       return {
@@ -170,7 +198,8 @@ export function explain(tournament: Tournament, now: number): { title: string; m
         ? { title: "Ready to pay", meaning: "Nobody objected in time. Anyone can complete the payment." }
         : {
             title: "Result posted",
-            meaning: "It pays as soon as both captains sign, or when the time to object runs out.",
+            meaning:
+              "It pays as soon as both captains sign. If nobody objects in time, anyone can complete the payment.",
           };
     case "Frozen":
       return {
@@ -190,10 +219,18 @@ export function explain(tournament: Tournament, now: number): { title: string; m
         meaning: "One winner’s account refused its payment. The money stays locked for them until it can be paid.",
       };
     case "Paid":
-      return { title: "Paid", meaning: "The winners have their money." };
+      return { title: "Paid", meaning: whoGotWhat(tournament) };
     case "Refunded":
       return { title: "Refunded", meaning: "No result was posted and no captain objected, so the prize went back." };
     case "Cancelled":
       return { title: "Cancelled", meaning: "The organiser called it off before the start and took the prize back." };
   }
+}
+
+function whoGotWhat({ amount, firstBps, first, second, teams }: Tournament): string {
+  const won = shares(amount, firstBps);
+  const winner = teams[first ?? 0]?.name;
+  if (won.second === 0n) return `${winner} got all ${formatXlm(amount)} test XLM.`;
+  const runnerUp = teams[second ?? 0]?.name;
+  return `${winner} got ${formatXlm(won.first)} test XLM and ${runnerUp} got ${formatXlm(won.second)}.`;
 }

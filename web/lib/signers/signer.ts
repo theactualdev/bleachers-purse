@@ -12,5 +12,14 @@ export interface Signer {
    * Browsers only let a page open a window or ask for a passkey straight after a tap, and preparing
    * a call takes longer than that. A signer that does either waits for `nextTap` first.
    */
-  send(call: Call, nextTap: () => Promise<void>): Promise<Receipt>;
+  send(call: Call, progress: Progress): Promise<Receipt>;
+}
+
+/** How a signer tells the page what it's waiting for. */
+export interface Progress {
+  nextTap(): Promise<void>;
+  /** The person is being asked to sign, on their device or in their wallet. */
+  signing(): void;
+  /** They have signed, and it's on its way to the ledger. */
+  sending(): void;
 }

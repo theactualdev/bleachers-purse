@@ -179,7 +179,7 @@ export function passkeySigner({ address, credentialId, publicKey }: PasskeyAccou
     kind: "passkey",
     name: "Passkey",
     address,
-    async send(call, nextTap) {
+    async send(call, progress) {
       const [kit, payer] = await Promise.all([loadPasskeys(), feePayer()]);
       const signer = kit.createWebAuthnSigner(
         PASSKEY_CHECKER,
@@ -187,9 +187,12 @@ export function passkeySigner({ address, credentialId, publicKey }: PasskeyAccou
         fromBase64Url(credentialId),
       );
       const signAuthDigest = async (digest: Uint8Array) => {
-        await nextTap();
+        await progress.nextTap();
+        progress.signing();
         try {
-          return Buffer.from(await askDevice(Uint8Array.from(digest), credentialId));
+          const signature = await askDevice(Uint8Array.from(digest), credentialId);
+          progress.sending();
+          return Buffer.from(signature);
         } catch (error) {
           throw passkeyError(
             error,

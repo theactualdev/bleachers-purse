@@ -35,7 +35,7 @@ const EMPTY: Draft = {
 };
 
 export function NewTournament() {
-  const { signer, testAccounts } = useSigner();
+  const { signer, testAccount, pickTestAccount } = useSigner();
   const { send, busy, outcome } = useCall();
   const router = useRouter();
   const [draft, setDraft] = useState(EMPTY);
@@ -71,10 +71,22 @@ export function NewTournament() {
 
   const amount = parseXlm(draft.prize);
   const split = amount ? shares(amount, Number(draft.firstShare) * 100) : undefined;
-  const testReferee = testAccounts.find(({ name }) => name === "Referee");
 
   return (
     <form onSubmit={lock} noValidate className="grid gap-10">
+      {!signer && (
+        <div className="bg-surface grid max-w-[34rem] justify-items-start gap-3 p-4">
+          <p>
+            Just trying it out? Start with a test organiser. It comes with free test XLM, so there’s
+            nothing to install or pay.
+          </p>
+          <TestAccountButton
+            label="Use a test organiser"
+            main
+            action={async () => pickTestAccount(await testAccount("Organiser"))}
+          />
+        </div>
+      )}
       <fieldset className="grid gap-5">
         <legend className="font-display mb-4 text-3xl font-extrabold">The tournament</legend>
         <TextField
@@ -139,15 +151,10 @@ export function NewTournament() {
           spellCheck={false}
           help="The referee checks captains in and posts the result. Pick someone the captains trust, because you can’t change this later."
         />
-        {testReferee && (
-          <button
-            type="button"
-            className="button justify-self-start"
-            onClick={() => set("referee", testReferee.address)}
-          >
-            Use my test referee
-          </button>
-        )}
+        <TestAccountButton
+          label="Use a test referee"
+          action={async () => set("referee", (await testAccount("Referee")).address)}
+        />
         <div className="field">
           <label htmlFor="objectionSecs">Time to object to a result</label>
           <select id="objectionSecs" {...field("objectionSecs")}>
@@ -167,17 +174,59 @@ export function NewTournament() {
 
       <div className="grid justify-items-start gap-4">
         {signer ? (
-          <button type="submit" className="button button-main" disabled={busy}>
-            {busy ? "Locking the prize…" : `Lock ${amount ? `${formatXlm(amount)} XLM` : "the prize"}`}
+          <button type="submit" className="button button-main" disabled={!!busy}>
+            {busy ?? `Lock ${amount ? `${formatXlm(amount)} XLM` : "the prize"}`}
           </button>
         ) : (
           <>
-            <p>Connect the account the prize will come from.</p>
+            <p>Sign in with the account the prize will come from.</p>
             <AccountButton />
           </>
         )}
         {outcome}
       </div>
     </form>
+  );
+}
+
+/** Making a test account takes a few seconds, and can fail when testnet is busy. */
+function TestAccountButton({
+  label,
+  main = false,
+  action,
+}: {
+  label: string;
+  main?: boolean;
+  action(): Promise<void>;
+}) {
+  const [isMaking, setIsMaking] = useState(false);
+  const [problem, setProblem] = useState("");
+  async function make() {
+    setIsMaking(true);
+    setProblem("");
+    try {
+      await action();
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      setIsMaking(false);
+    }
+  }
+  return (
+    <div className="grid justify-items-start gap-3">
+      <button
+        type="button"
+        className={main ? "button button-main" : "button"}
+        disabled={isMaking}
+        onClick={make}
+      >
+        {isMaking ? "Making the account…" : label}
+      </button>
+      {problem && (
+        <p role="alert" className="field-error">
+          {problem}
+        </p>
+      )}
+    </div>
   );
 }

@@ -58,8 +58,8 @@ export function PasskeyBalance({ address }: { address: string }) {
             autoComplete="off"
             spellCheck={false}
           />
-          <button type="submit" className="button justify-self-start" disabled={busy}>
-            {busy ? "Sending…" : `Send all ${formatXlm(balance)} XLM`}
+          <button type="submit" className="button justify-self-start" disabled={!!busy}>
+            {busy ?? `Send all ${formatXlm(balance)} XLM`}
           </button>
         </form>
       )}

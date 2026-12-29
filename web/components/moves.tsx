@@ -1,18 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { isExample } from "@/lib/config";
 import { describeDuration } from "@/lib/format";
 import { fromHex } from "@/lib/purse";
-import { captainIndex, movesFor, roleOf, type Move, type Tournament } from "@/lib/tournament";
+import {
+  captainIndex,
+  formatXlm,
+  movesFor,
+  roleOf,
+  type Move,
+  type Tournament,
+} from "@/lib/tournament";
 import { AccountButton } from "./account-button";
 import { useNow } from "./clock";
 import { useTournament } from "./live-tournament";
 import { CopyLink } from "./registration";
 import { ResultForm } from "./result-form";
 import { useSigner } from "./signer-provider";
+import { Summary } from "./summary";
 import { TOURNAMENT_PAGES, type TournamentPage } from "./tournament-nav";
 import { useCall } from "./use-call";
+import { Winnings } from "./winnings";
 
 const DAY = 86_400;
 
@@ -30,22 +40,31 @@ const PAGES_WITH: Record<Move, TournamentPage[]> = {
   settle: ["prize", "result"],
 };
 
-/** Everything the connected person can do from this page, with what each one means. */
+/** Everything the person signed in can do from this page, with what each one means. */
 export function Moves({ page }: { page: TournamentPage }) {
   const { tournament, serverNow } = useTournament();
   const { signer } = useSigner();
   const now = useNow(serverNow);
   const { send, busy, outcome } = useCall();
+  const [latest, setLatest] = useState<Move>();
   const { id, teams, state } = tournament;
   const isOver = state === "Paid" || state === "Refunded" || state === "Cancelled";
 
+  if (isExample(id) && roleOf(tournament, signer?.address) === "visitor") {
+    return (
+      <MoveText text="This is an example, so its roles are taken. To play every part yourself, lock a test prize.">
+        <Link href="/new" className="button">
+          Lock a test prize
+        </Link>
+      </MoveText>
+    );
+  }
   if (!signer) {
     if (isOver) return null;
     return (
-      <div className="flex flex-wrap items-center gap-4">
+      <MoveText text="Organiser, referee or captain? Sign in to see what you can do here.">
         <AccountButton />
-        <p>Organiser, referee or captain? Connect to see what you can do here.</p>
-      </div>
+      </MoveText>
     );
   }
 
@@ -53,14 +72,20 @@ export function Moves({ page }: { page: TournamentPage }) {
   const allMoves = movesFor(tournament, address, now);
   const moves = allMoves.filter((move) => PAGES_WITH[move].includes(page));
   const elsewhere = moves.length === 0 ? allMoves[0] && PAGES_WITH[allMoves[0]][0] : undefined;
+  const sendAs = (move: Move): typeof send => {
+    return (...call) => {
+      setLatest(move);
+      return send(...call);
+    };
+  };
   const button = (label: string, action: () => void, main = true) => (
     <button
       type="button"
       className={main ? "button button-main" : "button"}
-      disabled={busy}
+      disabled={!!busy}
       onClick={action}
     >
-      {busy ? "Sending…" : label}
+      {busy ?? label}
     </button>
   );
 
@@ -75,19 +100,36 @@ export function Moves({ page }: { page: TournamentPage }) {
 
   const content: Partial<Record<Move, ReactNode>> = {
     start: (
-      <MoveText
-        text={`You’re signing this exact list of ${teams.length} teams. After this nobody can join, and you can’t cancel or take the prize back.`}
-      >
+      <div className="grid justify-items-start gap-3">
+        <Summary
+          rows={[
+            ["Prize", `${formatXlm(tournament.amount)} test XLM`],
+            ["Teams on the list", String(teams.length)],
+          ]}
+        />
+        <p>
+          You’re signing the list of teams below. After this nobody can join, and you can’t cancel and take
+          the prize back. This can’t be undone.
+        </p>
         {button("Start the tournament", () =>
-          send({ method: "start", args: { id, list_hash: fromHex(tournament.listHash) } }, "Started."),
+          sendAs("start")(
+            { method: "start", args: { id, list_hash: fromHex(tournament.listHash) } },
+            "Started.",
+            `Yes, start with ${teams.length} teams`,
+          ),
         )}
-      </MoveText>
+      </div>
     ),
     cancel: (
       <MoveText text="You can still call it off. The whole prize comes back to you, and this tournament is closed for good.">
         {button(
           "Cancel and take the prize back",
-          () => send({ method: "cancel", args: { id } }, "Cancelled, and the prize is back with you."),
+          () =>
+            sendAs("cancel")(
+              { method: "cancel", args: { id } },
+              "Cancelled, and the prize is back with you.",
+              "Yes, cancel it for good",
+            ),
           false,
         )}
       </MoveText>
@@ -97,14 +139,14 @@ export function Moves({ page }: { page: TournamentPage }) {
         text={`The result is overdue. A refund waits ${refundWait}, and any captain can stop it for good.`}
       >
         {button("Ask for a refund", () =>
-          send({ method: "refund", args: { id } }, "Refund asked for."),
+          sendAs("refund")({ method: "refund", args: { id } }, "Refund asked for."),
         )}
       </MoveText>
     ),
     objectToRefund: (
       <MoveText text="This ends refunds here for good, so the prize can only go to the winners the referee posts.">
         {button("Stop the refund", () =>
-          send(
+          sendAs("objectToRefund")(
             { method: "object", args: { id, by: address, against: { tag: "Refund" } } },
             "The refund is stopped.",
           ),
@@ -113,12 +155,12 @@ export function Moves({ page }: { page: TournamentPage }) {
     ),
     postResult: (
       <ResultForm
-        teams={teams}
+        tournament={tournament}
         busy={busy}
         label="Post the result"
         help={`Captains then have ${describeDuration(tournament.objectionSecs)} to object. It pays sooner if both finalists sign.`}
         onPost={(first, second) =>
-          send(
+          sendAs("postResult")(
             { method: "post_result", args: { id, by: address, first, second, is_ruling: false } },
             "Result posted.",
           )
@@ -127,36 +169,45 @@ export function Moves({ page }: { page: TournamentPage }) {
     ),
     rule: (
       <ResultForm
-        teams={teams}
+        tournament={tournament}
         busy={busy}
         label="Post the final ruling"
-        help="This pays the two winners at once. Nobody can object to it, and it can’t be undone."
+        help="This pays at once. Nobody can object to it, and it can’t be undone."
         start={{ first, second }}
         onPost={(first, second) =>
-          send(
+          sendAs("rule")(
             { method: "post_result", args: { id, by: address, first, second, is_ruling: true } },
             "Ruling posted, and the winners are paid.",
+            "Yes, pay them now",
           )
         }
       />
     ),
     sign: (
-      <MoveText
-        text={`You agree that ${teams[first]?.name} came first and ${teams[second]?.name} came second. Once both captains sign, it pays at once.`}
-      >
+      <div className="grid justify-items-start gap-3">
+        <Winnings tournament={tournament} first={first} second={second} />
+        <p>
+          Sign if this is right. Once both captains sign, the contract pays these amounts at once. This
+          can’t be undone.
+        </p>
         {button("Sign this result", () =>
-          send({ method: "sign", args: { id, captain: address, first, second } }, "You signed the result."),
+          sendAs("sign")(
+            { method: "sign", args: { id, captain: address, first, second } },
+            "You signed the result.",
+            "Yes, this result is right",
+          ),
         )}
-      </MoveText>
+      </div>
     ),
     objectToResult: (
       <MoveText text="Objecting stops the payment. The referee then posts a final ruling, which pays at once.">
         {button(
           "Object to this result",
           () =>
-            send(
+            sendAs("objectToResult")(
               { method: "object", args: { id, by: address, against: { tag: "Result" } } },
               "You objected. The payment is on hold.",
+              "Yes, object to it",
             ),
           false,
         )}
@@ -164,7 +215,7 @@ export function Moves({ page }: { page: TournamentPage }) {
     ),
     settle: settling && (
       <MoveText text={`Anyone can do this. ${settling[1]}`}>
-        {button(settling[0]!, () => send({ method: "settle", args: { id } }, settling[2]!))}
+        {button(settling[0]!, () => sendAs("settle")({ method: "settle", args: { id } }, settling[2]!))}
       </MoveText>
     ),
   };
@@ -183,10 +234,19 @@ export function Moves({ page }: { page: TournamentPage }) {
       {page === "prize" && state === "Open" && address === tournament.organiser && (
         <MoveText text="Send the captains their link. They show the referee a code, and the referee checks them in.">
           <CopyLink path={`/t/${id}/register`} />
+          {signer.kind === "test" && (
+            <p>
+              Playing every part yourself? <Link href={`/t/${id}/register`}>Open that page</Link>, then use
+              the button at the top to switch to a captain, and later to the referee.
+            </p>
+          )}
         </MoveText>
       )}
       {moves.map((move) => (
-        <div key={move}>{content[move]}</div>
+        // While one is being confirmed the others step aside, so it's clear which one "Yes" is about.
+        <div key={move} hidden={!!busy && move !== latest}>
+          {content[move]}
+        </div>
       ))}
       {outcome}
     </div>

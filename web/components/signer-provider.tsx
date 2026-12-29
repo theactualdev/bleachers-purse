@@ -31,6 +31,8 @@ interface SignerContext {
   /** Makes a new passkey, or asks for one made earlier. */
   choosePasskey(which: "new" | "existing"): Promise<void>;
   addTestAccount(name: string): Promise<void>;
+  /** The test account with this name, made if there isn't one yet. It doesn't change who is signed in. */
+  testAccount(name: string): Promise<TestAccount>;
   pickTestAccount(account: TestAccount): void;
   disconnect(): void;
 }
@@ -84,6 +86,11 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       async choosePasskey(which) {
         const account = await (which === "new" ? createPasskeyAccount() : findPasskeyAccount());
         connect(passkeySigner(account), { kind: "passkey", ...account });
+      },
+      async testAccount(name) {
+        const account = testAccounts.find((saved) => saved.name === name) ?? (await createTestAccount(name));
+        setTestAccounts(savedTestAccounts());
+        return account;
       },
       async addTestAccount(name) {
         const account = await createTestAccount(name);

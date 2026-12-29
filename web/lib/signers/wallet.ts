@@ -76,12 +76,13 @@ export function walletSigner(id: WalletId, address: string): Signer {
     kind: "wallet",
     name,
     address,
-    send(call, nextTap) {
+    send(call, progress) {
       const signTransaction = async (transaction: string) => {
         try {
           const kit = await loadKit();
           kit.setWallet(id);
-          if (opensWindow) await nextTap();
+          if (opensWindow) await progress.nextTap();
+          progress.signing();
           const signed = await kit.signTransaction(transaction, {
             address,
             networkPassphrase: NETWORK_PASSPHRASE,
@@ -89,9 +90,10 @@ export function walletSigner(id: WalletId, address: string): Signer {
           // Varial signs with whichever account is open in it, whatever address it's asked for.
           if (signed.signerAddress && signed.signerAddress !== address) {
             throw new PurseError(
-              `Nothing was sent, because ${name} is now on a different account. Switch it back to ${shortAddress(address)}, or connect again with the new one.`,
+              `Nothing was sent, because ${name} is now on a different account. Switch it back to ${shortAddress(address)}, or sign in again with the new one.`,
             );
           }
+          progress.sending();
           return signed;
         } catch (error) {
           throw walletError(error, name);

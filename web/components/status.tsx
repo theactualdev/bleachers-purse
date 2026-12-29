@@ -24,9 +24,10 @@ export function Status() {
   );
 }
 
-/** Who the referee named. */
+/** Who the referee named. Once it's paid, the status says so with what each team got. */
 export function Result() {
   const { first, second, state, teams } = useTournament().tournament;
+  if (state === "Paid") return null;
   if (first === undefined || second === undefined) {
     return <p className="text-lg">No result has been posted. Only the referee can post one.</p>;
   }

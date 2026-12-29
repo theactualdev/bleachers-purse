@@ -13,7 +13,7 @@ export default function NewPage() {
         <h1>Lock a prize</h1>
         <p className="text-lg">
           The money leaves your account now and waits in the contract. You can cancel until you start the
-          tournament. After that it can only go to the winners.
+          tournament. After that you can’t cancel and take it back.
         </p>
       </div>
       <NewTournament />

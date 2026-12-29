@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { shortAddress } from "@/lib/format";
 import { getTestXlm } from "@/lib/stellar";
@@ -9,10 +10,12 @@ import { loadKit, WALLETS, type Wallet } from "@/lib/signers/wallet";
 import { PasskeyBalance } from "./passkey-balance";
 import { useSigner } from "./signer-provider";
 
-/** Shows who is connected, and opens the choice of passkeys, wallets and test accounts. */
-export function AccountButton({ label = "Connect" }: { label?: string }) {
+/** Shows who is signed in, and opens the choice of passkeys, wallets and test accounts. */
+export function AccountButton({ label = "Sign in" }: { label?: string }) {
   const { signer, testAccounts, chooseWallet, choosePasskey, addTestAccount, pickTestAccount, disconnect } =
     useSigner();
+  // Captains arrive on these pages from a link. Everywhere else, a newcomer is more likely to be looking.
+  const isForCaptains = /\/(register|result)$/.test(usePathname());
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -36,7 +39,7 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
   function open() {
     dialog.current?.showModal();
     setIsOpen(true);
-    // If either fails, connecting tries again and shows why.
+    // If either fails, signing in tries again and shows why.
     loadKit().catch(() => {});
     loadPasskeys().catch(() => {});
   }
@@ -107,9 +110,9 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
 
   const testChoices = (
     <div className="grid gap-3">
-      <h3 className="font-bold">With a test account, to try it out</h3>
+      <h3 className="font-bold">Try it with test money</h3>
       <p className="text-muted text-[0.9375rem]">
-        A throwaway account with free test XLM, kept in this browser. Make one for each person and
+        A test account has free test XLM and is kept in this browser. Make one for each person and
         switch between them to play every part yourself.
       </p>
       {testAccounts.map((account) => (
@@ -123,7 +126,7 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
         >
           {account.name}
           <span className="text-[0.9375rem] font-normal">
-            {account.address === signer?.address ? "Connected" : shortAddress(account.address)}
+            {account.address === signer?.address ? "Signed in" : shortAddress(account.address)}
           </span>
         </button>
       ))}
@@ -142,7 +145,7 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
     <>
       <button type="button" className="button" onClick={open}>
         {signer ? (
-          <span>
+          <span className="whitespace-nowrap">
             {signer.name}{" "}
             <span className="hidden font-normal sm:inline">{shortAddress(signer.address)}</span>
           </span>
@@ -163,7 +166,7 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
       >
         <div className="grid gap-8 p-6">
           <div className="flex items-start justify-between gap-4">
-            <h2 id={titleId}>{signer ? "Your account" : "Connect"}</h2>
+            <h2 id={titleId}>{signer ? "Your account" : "Sign in"}</h2>
             <button type="button" className="button" onClick={() => dialog.current?.close()}>
               Close
             </button>
@@ -172,8 +175,8 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
           {signer && (
             <div className="grid gap-3">
               <p>
-                Connected with {signer.name}. This is your address, which you can send to an organiser
-                or referee:
+                Signed in with {signer.kind === "test" && "a test account, "}
+                {signer.name}. This is your address, which you can send to an organiser or referee:
               </p>
               <code className="bg-bg p-3 text-[0.9375rem] break-all">{signer.address}</code>
               <div className="flex flex-wrap gap-3">
@@ -199,7 +202,7 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
                   </button>
                 )}
                 <button type="button" className="button" onClick={disconnect}>
-                  Disconnect
+                  Sign out
                 </button>
               </div>
               {isOpen && signer.kind === "passkey" && <PasskeyBalance address={signer.address} />}
@@ -207,7 +210,7 @@ export function AccountButton({ label = "Connect" }: { label?: string }) {
           )}
 
           {/* Whoever is using test accounts is most likely here to switch between them. */}
-          {signer?.kind === "test" ? (
+          {signer?.kind === "test" || (!signer && !isForCaptains) ? (
             <>
               {testChoices}
               {passkeyChoices}

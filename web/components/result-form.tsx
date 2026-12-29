@@ -1,19 +1,21 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { Team } from "@/lib/tournament";
+import { formatXlm, shares, type Tournament } from "@/lib/tournament";
+import { Winnings } from "./winnings";
 
-/** The referee names first and second place. */
+/** The referee names first and second place, and sees what each would get before posting it. */
 export function ResultForm({
-  teams,
+  tournament,
   busy,
   label,
   help,
   start,
   onPost,
 }: {
-  teams: Team[];
-  busy: boolean;
+  tournament: Tournament;
+  /** What the button says while the result is being posted. */
+  busy?: string;
   label: string;
   help: string;
   /** The result that was objected to, so a ruling can confirm it. */
@@ -23,6 +25,9 @@ export function ResultForm({
   const [first, setFirst] = useState(start ? String(start.first) : "");
   const [second, setSecond] = useState(start ? String(start.second) : "");
   const [error, setError] = useState("");
+  const { teams, amount, firstBps } = tournament;
+  const share = shares(amount, firstBps);
+  const isChosen = first !== "" && second !== "" && first !== second;
 
   function post(event: FormEvent) {
     event.preventDefault();
@@ -32,9 +37,11 @@ export function ResultForm({
     onPost(Number(first), Number(second));
   }
 
-  const choice = (name: string, value: string, change: (value: string) => void) => (
+  const choice = (name: string, prize: bigint, value: string, change: (value: string) => void) => (
     <div className="field">
-      <label htmlFor={name}>{name} place</label>
+      <label htmlFor={name}>
+        {name} place{prize > 0n ? ` gets ${formatXlm(prize)} test XLM` : ""}
+      </label>
       <select id={name} value={value} aria-invalid={error !== ""} onChange={(e) => change(e.target.value)}>
         <option value="" disabled>
           Choose a team
@@ -50,16 +57,17 @@ export function ResultForm({
 
   return (
     <form onSubmit={post} noValidate className="grid gap-4">
-      {choice("First", first, setFirst)}
-      {choice("Second", second, setSecond)}
+      {choice("First", share.first, first, setFirst)}
+      {choice("Second", share.second, second, setSecond)}
       {error && (
         <p role="alert" className="field-error">
           {error}
         </p>
       )}
+      {isChosen && <Winnings tournament={tournament} first={Number(first)} second={Number(second)} />}
       <p>{help}</p>
-      <button type="submit" className="button button-main justify-self-start" disabled={busy}>
-        {busy ? "Sending…" : label}
+      <button type="submit" className="button button-main justify-self-start" disabled={!!busy}>
+        {busy ?? label}
       </button>
     </form>
   );
