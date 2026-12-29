@@ -5,7 +5,14 @@ import { NETWORK_PASSPHRASE, RPC_URL } from "../config";
 import { makeCall } from "../purse";
 import { getTestXlm, prepare, PurseError, retry, sendFor, server, submit, type Sender } from "../stellar";
 import type { Signer } from "./signer";
-import { accountAddressFor, encodeAssertion, fromBase64Url, publicKeyIn, toBase64Url } from "./webauthn";
+import {
+  accountAddressFor,
+  countCalls,
+  encodeAssertion,
+  fromBase64Url,
+  publicKeyIn,
+  toBase64Url,
+} from "./webauthn";
 
 /** OpenZeppelin's account code (stellar-accounts 0.8.0) and passkey checker, already on testnet. */
 const ACCOUNT_CODE = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1";
@@ -207,7 +214,8 @@ export function passkeySigner({ address, credentialId, publicKey }: PasskeyAccou
           kit.signAuthEntryWithSigners(permission, [{ signer, signAuthDigest }], {
             networkPassphrase: NETWORK_PASSPHRASE,
             authDigestScheme: kit.KNOWN_AUTH_DIGEST_SCHEMES[ACCOUNT_CODE]!,
-            contextRuleIds: [ONLY_RULE],
+            // The account wants a rule named for each call it's approving. Locking a prize is two.
+            contextRuleIds: Array(countCalls(permission.rootInvocation)).fill(ONLY_RULE),
             expiration: untilLedger,
           }),
         payer,

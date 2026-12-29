@@ -26,6 +26,15 @@ export function accountAddressFor(credentialId: string, deployer: string, networ
   return StrKey.encodeContract(hash(preimage.toXdr()));
 }
 
+interface ContractCall {
+  subInvocations: readonly ContractCall[];
+}
+
+/** How many contract calls one permission covers: the call itself, and every call it makes for you. */
+export function countCalls({ subInvocations }: ContractCall): number {
+  return subInvocations.reduce((total, call) => total + countCalls(call), 1);
+}
+
 const PUBLIC_KEY_BYTES = 65;
 
 /**

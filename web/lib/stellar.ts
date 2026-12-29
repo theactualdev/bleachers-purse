@@ -57,6 +57,10 @@ export async function retry<T>(action: () => Promise<T>, attempts = 4): Promise<
 
 function throwIfRefused({ simulation }: Prepared, target: Target) {
   if (!simulation || !rpc.Api.isSimulationError(simulation)) return;
+  // This is the person's own account saying no, so it mustn't be blamed on the contract.
+  if (/Error\(Auth, /.test(simulation.error)) {
+    throw new PurseError("Your account couldn’t approve this, so nothing was sent. Sign in again, or use another account.");
+  }
   const code = /Error\(Contract, #(\d+)\)/.exec(simulation.error)?.[1];
   throw target.explain(code === undefined ? undefined : Number(code));
 }

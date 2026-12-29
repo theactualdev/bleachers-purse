@@ -3,7 +3,7 @@ import { generateKeyPairSync, sign, verify } from "node:crypto";
 import { test } from "node:test";
 import { p256 } from "@noble/curves/p256";
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
-import { accountAddressFor, encodeAssertion, fromBase64Url, publicKeyIn, toBase64Url } from "./webauthn.ts";
+import { accountAddressFor, countCalls, encodeAssertion, fromBase64Url, publicKeyIn, toBase64Url } from "./webauthn.ts";
 
 const TESTNET = "Test SDF Network ; September 2015";
 /** The kit's shared deployer, which every address is worked out from. It has no power over accounts. */
@@ -49,4 +49,12 @@ test("both forms of a signature become the lower one, and still verify", () => {
     assert.ok(verify("sha256", clientDataJSON, key, fields.signature));
   }
   assert.equal(forms.size, 2);
+});
+
+test("a passkey approves every contract call inside one permission", () => {
+  const transfer = { subInvocations: [] };
+  assert.equal(countCalls(transfer), 1);
+  // Locking a prize calls the purse, which moves the organiser's XLM.
+  assert.equal(countCalls({ subInvocations: [transfer] }), 2);
+  assert.equal(countCalls({ subInvocations: [{ subInvocations: [transfer] }, transfer] }), 4);
 });

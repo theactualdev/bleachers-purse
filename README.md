@@ -152,7 +152,7 @@ organiser, can still send the money to the wrong place.
 | Dismissing an objection without posting again | The referee posts the same result again, and that is the ruling |
 | More than two paid places | One or two only |
 | Other currencies | XLM only. USDC next |
-| Passkeys for organisers | The app offers them for captains. An organiser needs an account that already holds the prize |
+| Free test XLM for passkey accounts | An organiser can lock a prize with a passkey, but only from XLM the account already holds, such as an earlier win |
 | Results checked against Bleachers | A tournament can link to its Bleachers page, but the contract doesn't read it |
 | ID checks | None, on purpose |
 

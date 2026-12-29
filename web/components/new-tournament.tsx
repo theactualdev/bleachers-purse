@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { BLEACHERS_HOST } from "@/lib/config";
+import { shortAddress } from "@/lib/format";
 import { checkDraft, type Draft } from "@/lib/new-tournament";
 import { formatXlm, LIMITS, parseXlm, shares } from "@/lib/tournament";
 import { AccountButton } from "./account-button";
@@ -70,15 +71,18 @@ export function NewTournament() {
   }
 
   const amount = parseXlm(draft.prize);
+  // Someone who came to try it out may already be signed in with an account that isn't for testing.
+  const isTesting = signer?.kind === "test" && signer.name !== "Referee";
   const split = amount ? shares(amount, Number(draft.firstShare) * 100) : undefined;
 
   return (
     <form onSubmit={lock} noValidate className="grid gap-10">
-      {!signer && (
+      {!isTesting && (
         <div className="bg-surface grid max-w-[34rem] justify-items-start gap-3 p-4">
           <p>
-            Just trying it out? Start with a test organiser. It comes with free test XLM, so there’s
-            nothing to install or pay.
+            {signer && `You’re signed in with ${signer.name}, so the prize would come from that account. `}
+            Just trying it out? Use a test organiser. It comes with free test XLM, so there’s nothing to
+            install or pay.
           </p>
           <TestAccountButton
             label="Use a test organiser"
@@ -173,6 +177,11 @@ export function NewTournament() {
       </fieldset>
 
       <div className="grid justify-items-start gap-4">
+        {signer && (
+          <p>
+            The prize comes from {signer.name}, {shortAddress(signer.address)}.
+          </p>
+        )}
         {signer ? (
           <button type="submit" className="button button-main" disabled={!!busy}>
             {busy ?? `Lock ${amount ? `${formatXlm(amount)} XLM` : "the prize"}`}
