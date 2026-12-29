@@ -7,6 +7,7 @@ import { shortAddress } from "@/lib/format";
 import { checkDraft, type Draft } from "@/lib/new-tournament";
 import { formatXlm, LIMITS, parseXlm, shares } from "@/lib/tournament";
 import { AccountButton } from "./account-button";
+import { Balance } from "./balance";
 import { useSigner } from "./signer-provider";
 import { TextField } from "./text-field";
 import { useCall } from "./use-call";
@@ -179,7 +180,10 @@ export function NewTournament() {
       <div className="grid justify-items-start gap-4">
         {signer && (
           <p>
-            The prize comes from {signer.name}, {shortAddress(signer.address)}.
+            The prize comes from {signer.name}, {shortAddress(signer.address)}. Balance:{" "}
+            <strong>
+              <Balance address={signer.address} />
+            </strong>
           </p>
         )}
         {signer ? (

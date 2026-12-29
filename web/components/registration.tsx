@@ -8,6 +8,7 @@ import { captainIndex, isValidName, LIMITS, roleOf, type Team } from "@/lib/tour
 import { AccountButton } from "./account-button";
 import { useTournament } from "./live-tournament";
 import { QrCode } from "./qr-code";
+import { ScanCode } from "./scan-code";
 import { useSigner } from "./signer-provider";
 import { TextField } from "./text-field";
 import { useCall } from "./use-call";
@@ -30,7 +31,7 @@ function onHashChange(update: () => void) {
 export function Registration() {
   const { tournament } = useTournament();
   const { signer } = useSigner();
-  const { send, busy, outcome } = useCall();
+  const { send, busy, outcome, reset } = useCall();
   const hash = useSyncExternalStore(
     onHashChange,
     () => window.location.hash,
@@ -40,6 +41,17 @@ export function Registration() {
   const role = roleOf(tournament, signer?.address);
   const [typed, setTyped] = useState<Team>();
   const clear = () => setHash("");
+  const scan = (label: string) => (
+    <ScanCode
+      tournamentId={tournament.id}
+      label={label}
+      onTeam={(scanned) => {
+        // Otherwise the last captain's "checked in" would sit under this one's details.
+        reset();
+        setHash(new URL(registrationLink(window.location.href, scanned)).hash);
+      }}
+    />
+  );
   const change = () => {
     setTyped(team);
     clear();
@@ -55,12 +67,15 @@ export function Registration() {
           {tournament.state === "Open" &&
             " Don’t play until the organiser starts the tournament, because it can still be called off before that."}
         </p>
-        {tournament.state === "Open" && (
-          <button type="button" className="button" onClick={clear}>
-            Register another team
-          </button>
-        )}
         {outcome}
+        {tournament.state === "Open" &&
+          (role === "referee" ? (
+            scan("Scan the next captain’s code")
+          ) : (
+            <button type="button" className="button" onClick={clear}>
+              Register another team
+            </button>
+          ))}
       </div>
     );
   }
@@ -79,11 +94,15 @@ export function Registration() {
   if (role === "referee") {
     if (!team) {
       return (
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <h2>You’re the referee</h2>
           <p>
-            Meet each captain in person and scan the QR code on their phone with your camera. It opens
-            this page with their team filled in, and you check them in here.
+            Meet each captain in person and scan the QR code on their phone. You’ll see their team here
+            before you check them in.
+          </p>
+          {scan("Scan a captain’s code")}
+          <p className="text-muted">
+            Your phone’s own camera app works too. It opens this page with their team filled in.
           </p>
           {outcome}
         </div>

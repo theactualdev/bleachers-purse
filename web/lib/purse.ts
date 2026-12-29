@@ -69,7 +69,7 @@ const purse: Target = {
 const xlm: Target = {
   open: (options) =>
     contract.Client.from({ ...options, contractId: Asset.native().contractId(NETWORK_PASSPHRASE) }),
-  explain: () => new PurseError("The XLM couldn’t be sent. Check the address and try again."),
+  explain: (code) => new PurseError("The XLM couldn’t be sent. Check the address and try again.", code),
 };
 
 function decode(method: string, value: Parameters<typeof spec.funcResToNative>[1]): unknown {
@@ -87,9 +87,17 @@ export async function makeCall(send: Send, { method, args }: Call): Promise<Rece
   return { hash, value: returnValue && decode(method, returnValue) };
 }
 
+/** The XLM contract's own error for an ordinary account that nobody has funded yet. */
+const ACCOUNT_MISSING = 6;
+
 /** How much XLM an account has, in stroops. */
 export async function readBalance(address: string): Promise<bigint> {
-  return (await prepare(xlm, "balance", { id: address })).result as bigint;
+  try {
+    return (await prepare(xlm, "balance", { id: address })).result as bigint;
+  } catch (error) {
+    if (error instanceof PurseError && error.code === ACCOUNT_MISSING) return 0n;
+    throw error;
+  }
 }
 
 interface StoredTournament {

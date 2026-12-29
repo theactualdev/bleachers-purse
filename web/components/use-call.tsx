@@ -84,8 +84,11 @@ export function useCall() {
     }
   }
 
-  /** Only offered while nothing has been signed, so there's nothing to take back. */
-  function stop() {
+  /**
+   * Forgets the latest call. People are only offered this while nothing has been signed, because it
+   * can't take back a call that was already sent.
+   */
+  function reset() {
     attempt.current++;
     setState({ step: "idle" });
   }
@@ -103,7 +106,7 @@ export function useCall() {
               : "Confirm on your device. Nothing has been sent yet."}
           </p>
           {signer?.kind === "wallet" && (
-            <button type="button" className="button" onClick={stop}>
+            <button type="button" className="button" onClick={reset}>
               Start again
             </button>
           )}
@@ -112,7 +115,7 @@ export function useCall() {
       {state.step === "needs tap" && (
         <div className="flex flex-wrap gap-3">
           <SecondTap onClick={state.onTap}>{state.label}</SecondTap>
-          <button type="button" className="button" onClick={stop}>
+          <button type="button" className="button" onClick={reset}>
             Not now
           </button>
         </div>
@@ -129,7 +132,7 @@ export function useCall() {
     </div>
   );
 
-  return { send, busy, outcome };
+  return { send, busy, outcome, reset };
 }
 
 /** Nothing goes on until this is tapped, and on a phone it can start out below the screen's edge. */

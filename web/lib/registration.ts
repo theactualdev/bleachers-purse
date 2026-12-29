@@ -21,6 +21,22 @@ export function readRegistration(hash: string): Team | undefined {
   return { name, captainName, captain };
 }
 
+type Scan = { team: Team; problem?: undefined } | { team?: undefined; problem: string };
+
+/** What a referee scanned. Anyone can make a code, so only this tournament's check-in codes count. */
+export function readScan(text: string, tournamentId: number): Scan {
+  const url = URL.parse(text);
+  const id = url && /^\/t\/(\d+)\/register$/.exec(url.pathname)?.[1];
+  const team = url && readRegistration(url.hash);
+  if (!id || !team) {
+    return { problem: "That isn’t a check-in code. Ask the captain to show the one on this tournament’s page." };
+  }
+  if (Number(id) !== tournamentId) {
+    return { problem: "That code is for another tournament. Ask the captain to open the link to this one." };
+  }
+  return { team };
+}
+
 /** Whether it's an address at all. They have a checksum, so this catches typing mistakes. */
 export const isAccountAddress = (text: string) =>
   StrKey.isValidEd25519PublicKey(text) || StrKey.isValidContract(text);

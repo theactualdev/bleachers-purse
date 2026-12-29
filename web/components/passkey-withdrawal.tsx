@@ -1,29 +1,25 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { readBalance } from "@/lib/purse";
+import { useState, type FormEvent } from "react";
 import { isAccountAddress } from "@/lib/registration";
 import { formatXlm } from "@/lib/tournament";
+import type { AccountBalance } from "./balance";
 import { TextField } from "./text-field";
 import { useCall } from "./use-call";
 
-/** What a passkey account holds, and a way to move it on. No wallet app can open these accounts. */
-export function PasskeyBalance({ address }: { address: string }) {
+/** A way to move on what a passkey account holds. No wallet app can open these accounts. */
+export function PasskeyWithdrawal({
+  address,
+  balance: read,
+  onSent,
+}: {
+  address: string;
+  balance: AccountBalance;
+  onSent(): void;
+}) {
   const { send, busy, outcome } = useCall();
-  const [balance, setBalance] = useState<bigint>();
   const [error, setError] = useState<string>();
-  const [sent, setSent] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    readBalance(address).then(
-      (amount) => current && setBalance(amount),
-      () => {},
-    );
-    return () => {
-      current = false;
-    };
-  }, [address, sent]);
+  const balance = typeof read === "bigint" ? read : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,18 +32,12 @@ export function PasskeyBalance({ address }: { address: string }) {
       { method: "transfer", args: { from: address, to, amount: balance } },
       `${formatXlm(balance)} XLM sent.`,
     );
-    if (receipt) setSent(sent + 1);
+    if (receipt) onSent();
   }
 
   return (
     <div className="grid gap-4">
-      <p>
-        {balance === undefined
-          ? "Checking what it holds…"
-          : balance === 0n
-            ? "It holds no XLM. If your team wins, the prize arrives here."
-            : `It holds ${formatXlm(balance)} XLM.`}
-      </p>
+      {balance === 0n && <p>If your team wins, the prize arrives here.</p>}
       {!!balance && (
         <form onSubmit={submit} noValidate className="grid gap-4">
           <TextField

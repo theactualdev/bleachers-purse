@@ -7,7 +7,8 @@ import { getTestXlm } from "@/lib/stellar";
 import { nextTestName } from "@/lib/signers/test-account";
 import { loadPasskeys } from "@/lib/signers/passkey";
 import { loadKit, WALLETS, type Wallet } from "@/lib/signers/wallet";
-import { PasskeyBalance } from "./passkey-balance";
+import { describeBalance, useBalance } from "./balance";
+import { PasskeyWithdrawal } from "./passkey-withdrawal";
 import { useSigner } from "./signer-provider";
 
 /** Shows who is signed in, and opens the choice of passkeys, wallets and test accounts. */
@@ -21,6 +22,9 @@ export function AccountButton({ label = "Sign in" }: { label?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  /** Goes up whenever something here changes what the account holds. */
+  const [changes, setChanges] = useState(0);
+  const balance = useBalance(isOpen ? signer?.address : undefined, changes);
 
   async function attempt(what: string, action: () => Promise<void> | void, success = "") {
     setBusy(what);
@@ -179,6 +183,9 @@ export function AccountButton({ label = "Sign in" }: { label?: string }) {
                 {signer.name}. This is your address, which you can send to an organiser or referee:
               </p>
               <code className="bg-bg p-3 text-[0.9375rem] break-all">{signer.address}</code>
+              <p>
+                Balance: <strong>{describeBalance(balance)}</strong>
+              </p>
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
@@ -195,7 +202,14 @@ export function AccountButton({ label = "Sign in" }: { label?: string }) {
                     className="button"
                     disabled={busy !== ""}
                     onClick={() =>
-                      attempt("fund", () => getTestXlm(signer.address), "Your account has free test XLM.")
+                      attempt(
+                        "fund",
+                        async () => {
+                          await getTestXlm(signer.address);
+                          setChanges(changes + 1);
+                        },
+                        "Your account has free test XLM.",
+                      )
                     }
                   >
                     {busy === "fund" ? "Getting test XLM…" : "Get free test XLM"}
@@ -205,7 +219,13 @@ export function AccountButton({ label = "Sign in" }: { label?: string }) {
                   Sign out
                 </button>
               </div>
-              {isOpen && signer.kind === "passkey" && <PasskeyBalance address={signer.address} />}
+              {isOpen && signer.kind === "passkey" && (
+                <PasskeyWithdrawal
+                  address={signer.address}
+                  balance={balance}
+                  onSent={() => setChanges(changes + 1)}
+                />
+              )}
             </div>
           )}
 
